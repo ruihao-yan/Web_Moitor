@@ -1,0 +1,390 @@
+/* ============== CSS 变量 - 暗黑主题 ============== */
+:root {
+    --bg-primary: #0d1117;
+    --bg-secondary: #161b22;
+    --bg-tertiary: #21262d;
+    --text-primary: #e6edf3;
+    --text-secondary: #8b949e;
+    --text-muted: #6e7681;
+    --accent-blue: #58a6ff;
+    --accent-green: #3fb950;
+    --accent-red: #f85149;
+    --accent-yellow: #d29922;
+    --accent-purple: #a371f7;
+    --accent-orange: #f0883e;
+    --border-color: #30363d;
+    --shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
+    --radius: 12px;
+    --transition: all 0.3s ease;
+}
+
+/* ============== 基础样式 ============== */
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+html {
+    color-scheme: dark;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    line-height: 1.6;
+    min-height: 100vh;
+}
+
+/* ============== 头部 ============== */
+.header {
+    background: var(--bg-secondary);
+    border-bottom: 1px solid var(--border-color);
+    padding: 1rem 2rem;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    backdrop-filter: blur(10px);
+}
+
+.header h1 {
+    font-size: 1.5rem;
+    font-weight: 600;
+    background: linear-gradient(135deg, var(--accent-blue), var(--accent-purple));
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+
+.status {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+}
+
+.status-badge {
+    padding: 0.25rem 0.75rem;
+    border-radius: 20px;
+    font-size: 0.875rem;
+    font-weight: 500;
+    transition: var(--transition);
+}
+
+.status-badge.connected {
+    background: rgba(63, 185, 80, 0.2);
+    color: var(--accent-green);
+    border: 1px solid var(--accent-green);
+}
+
+.status-badge.disconnected {
+    background: rgba(248, 81, 73, 0.2);
+    color: var(--accent-red);
+    border: 1px solid var(--accent-red);
+}
+
+#update-time {
+    color: var(--text-secondary);
+    font-size: 0.875rem;
+}
+
+/* ============== 主面板 ============== */
+.dashboard {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+    gap: 1.5rem;
+    padding: 1.5rem;
+    max-width: 1800px;
+    margin: 0 auto;
+}
+
+@media (max-width: 600px) {
+    .dashboard {
+        grid-template-columns: 1fr;
+        padding: 1rem;
+    }
+}
+
+/* ============== 卡片样式 ============== */
+.card {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius);
+    padding: 1.5rem;
+    box-shadow: var(--shadow);
+    transition: var(--transition);
+}
+
+.card:hover {
+    border-color: var(--accent-blue);
+    transform: translateY(-2px);
+}
+
+.card h2 {
+    font-size: 1.125rem;
+    font-weight: 600;
+    margin-bottom: 1rem;
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+/* ============== 图表容器 ============== */
+.chart-container {
+    display: flex;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.chart-wrapper {
+    flex: 2;
+    min-height: 200px;
+    position: relative;
+}
+
+.chart-wrapper.small {
+    flex: 1;
+    max-width: 200px;
+}
+
+.chart-wrapper.full {
+    flex: 1;
+}
+
+/* ============== 统计信息 ============== */
+.stats {
+    display: flex;
+    gap: 1rem;
+    flex-wrap: wrap;
+    padding-top: 0.75rem;
+    border-top: 1px solid var(--border-color);
+}
+
+.stat-item {
+    display: flex;
+    flex-direction: column;
+    padding: 0.5rem 1rem;
+    background: var(--bg-tertiary);
+    border-radius: 8px;
+    min-width: 100px;
+}
+
+.stat-label {
+    font-size: 0.75rem;
+    color: var(--text-secondary);
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.stat-value {
+    font-size: 1.25rem;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.stat-value.high {
+    color: var(--accent-red);
+}
+
+.stat-value.medium {
+    color: var(--accent-yellow);
+}
+
+.stat-value.low {
+    color: var(--accent-green);
+}
+
+/* ============== 磁盘列表 ============== */
+.disk-list {
+    display: flex;
+    flex-direction: column;
+    gap: 0.75rem;
+}
+
+.disk-item {
+    background: var(--bg-tertiary);
+    border-radius: 8px;
+    padding: 1rem;
+}
+
+.disk-header {
+    display: flex;
+    justify-content: space-between;
+    margin-bottom: 0.5rem;
+}
+
+.disk-name {
+    font-weight: 500;
+    color: var(--text-primary);
+}
+
+.disk-usage {
+    color: var(--text-secondary);
+    font-size: 0.875rem;
+}
+
+.disk-progress {
+    height: 8px;
+    background: var(--bg-primary);
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.disk-progress-bar {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 0.3s ease;
+}
+
+.disk-progress-bar.low {
+    background: linear-gradient(90deg, var(--accent-green), #2ea043);
+}
+
+.disk-progress-bar.medium {
+    background: linear-gradient(90deg, var(--accent-yellow), var(--accent-orange));
+}
+
+.disk-progress-bar.high {
+    background: linear-gradient(90deg, var(--accent-orange), var(--accent-red));
+}
+
+/* ============== 进程表格 ============== */
+.table-container {
+    overflow-x: auto;
+}
+
+#process-table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+#process-table th,
+#process-table td {
+    padding: 0.75rem 1rem;
+    text-align: left;
+    border-bottom: 1px solid var(--border-color);
+}
+
+#process-table th {
+    background: var(--bg-tertiary);
+    color: var(--text-secondary);
+    font-weight: 500;
+    font-size: 0.875rem;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+#process-table tbody tr {
+    transition: var(--transition);
+}
+
+#process-table tbody tr:hover {
+    background: var(--bg-tertiary);
+}
+
+#process-table td {
+    color: var(--text-primary);
+    font-size: 0.875rem;
+}
+
+/* ============== 温度列表 ============== */
+.temp-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 1rem;
+}
+
+.temp-item {
+    background: var(--bg-tertiary);
+    border-radius: 8px;
+    padding: 1rem;
+    min-width: 150px;
+    text-align: center;
+}
+
+.temp-label {
+    font-size: 0.875rem;
+    color: var(--text-secondary);
+    margin-bottom: 0.5rem;
+}
+
+.temp-value {
+    font-size: 2rem;
+    font-weight: 700;
+}
+
+.temp-value.normal {
+    color: var(--accent-green);
+}
+
+.temp-value.warm {
+    color: var(--accent-yellow);
+}
+
+.temp-value.hot {
+    color: var(--accent-red);
+}
+
+.no-data {
+    color: var(--text-muted);
+    font-style: italic;
+}
+
+/* ============== 页脚 ============== */
+.footer {
+    text-align: center;
+    padding: 1.5rem;
+    color: var(--text-muted);
+    font-size: 0.875rem;
+    border-top: 1px solid var(--border-color);
+}
+
+/* ============== 响应式设计 ============== */
+@media (max-width: 768px) {
+    .header {
+        flex-direction: column;
+        gap: 0.75rem;
+        padding: 1rem;
+    }
+
+    .chart-container {
+        flex-direction: column;
+    }
+
+    .chart-wrapper.small {
+        max-width: 100%;
+    }
+
+    .stats {
+        justify-content: center;
+    }
+}
+
+/* ============== 动画 ============== */
+@keyframes pulse {
+    0%, 100% {
+        opacity: 1;
+    }
+    50% {
+        opacity: 0.5;
+    }
+}
+
+.loading {
+    animation: pulse 1.5s infinite;
+}
+
+/* ============== 触摸优化 ============== */
+@media (hover: none) {
+    .card:hover {
+        transform: none;
+    }
+    
+    body {
+        touch-action: manipulation;
+    }
+}

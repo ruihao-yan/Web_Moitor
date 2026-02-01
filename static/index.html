@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="description" content="实时 Linux 系统性能监控器 - CPU、内存、网络、磁盘监控">
+    <title>Linux 系统监控器</title>
+    <link rel="stylesheet" href="/static/style.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+</head>
+<body>
+    <header class="header">
+        <h1>🖥️ Linux 系统监控器</h1>
+        <div class="status">
+            <span id="connection-status" class="status-badge disconnected">断开连接</span>
+            <span id="update-time"></span>
+        </div>
+    </header>
+
+    <main class="dashboard">
+        <!-- CPU 监控 -->
+        <section class="card" aria-label="CPU 使用率监控">
+            <h2>🔲 CPU 使用率</h2>
+            <div class="chart-container">
+                <div class="chart-wrapper">
+                    <canvas id="cpu-timeline-chart" aria-label="CPU 使用率时间线图"></canvas>
+                </div>
+                <div class="chart-wrapper small">
+                    <canvas id="cpu-pie-chart" aria-label="各 CPU 核心使用率分布"></canvas>
+                </div>
+            </div>
+            <div class="stats" id="cpu-stats"></div>
+        </section>
+
+        <!-- 内存监控 -->
+        <section class="card" aria-label="内存使用率监控">
+            <h2>💾 内存使用率</h2>
+            <div class="chart-container">
+                <div class="chart-wrapper">
+                    <canvas id="memory-timeline-chart" aria-label="内存使用率时间线图"></canvas>
+                </div>
+                <div class="chart-wrapper small">
+                    <canvas id="memory-pie-chart" aria-label="内存使用分布"></canvas>
+                </div>
+            </div>
+            <div class="stats" id="memory-stats"></div>
+        </section>
+
+        <!-- 网络监控 -->
+        <section class="card" aria-label="网络速率监控">
+            <h2>🌐 网络速率</h2>
+            <div class="chart-container">
+                <div class="chart-wrapper full">
+                    <canvas id="network-chart" aria-label="上传下载速率图"></canvas>
+                </div>
+            </div>
+            <div class="stats" id="network-stats"></div>
+        </section>
+
+        <!-- 磁盘监控 -->
+        <section class="card" aria-label="磁盘使用率监控">
+            <h2>💿 磁盘使用</h2>
+            <div class="disk-list" id="disk-list"></div>
+        </section>
+
+        <!-- 进程监控 -->
+        <section class="card" aria-label="进程列表监控">
+            <h2>📋 Top 10 进程</h2>
+            <div class="table-container">
+                <table id="process-table">
+                    <thead>
+                        <tr>
+                            <th>PID</th>
+                            <th>名称</th>
+                            <th>CPU %</th>
+                            <th>内存 (MB)</th>
+                            <th>状态</th>
+                        </tr>
+                    </thead>
+                    <tbody id="process-tbody"></tbody>
+                </table>
+            </div>
+        </section>
+
+        <!-- 温度监控 -->
+        <section class="card" aria-label="温度传感器监控">
+            <h2>🌡️ 温度传感器</h2>
+            <div class="temp-list" id="temp-list">
+                <p class="no-data">暂无温度数据（仅支持 Linux）</p>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer">
+        <p>Linux System Monitor v1.0.0 | 数据每秒更新</p>
+    </footer>
+
+    <script src="/static/app.js"></script>
+</body>
+</html>

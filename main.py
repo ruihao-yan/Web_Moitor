@@ -1,0 +1,260 @@
+"""
+Linux 系统性能监控器 - FastAPI 主程序
+基于 WebSocket 实时推送系统监控数据
+"""
+
+import asyncio
+import json
+import time
+from typing import Dict, List, Any
+from contextlib import asynccontextmanager
+
+import psutil
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect
+from fastapi.staticfiles import StaticFiles
+from fastapi.responses import FileResponse
+
+
+# ============== 配置 ==============
+UPDATE_INTERVAL = 1  # 数据更新间隔（秒）
+HISTORY_LENGTH = 300  # 历史数据点数量
+
+
+# ============== 数据采集器 ==============
+class SystemMonitor:
+    """系统监控数据采集器"""
+    
+    def __init__(self):
+        self._prev_net_io = psutil.net_io_counters()
+        self._prev_time = time.time()
+    
+    def collect_cpu_data(self) -> Dict[str, Any]:
+        """采集 CPU 使用率数据"""
+        per_cpu = psutil.cpu_percent(interval=None, percpu=True)
+        return {
+            "percent": psutil.cpu_percent(interval=None),
+            "per_cpu": per_cpu,
+            "count": psutil.cpu_count()
+        }
+    
+    def collect_memory_data(self) -> Dict[str, Any]:
+        """采集内存使用数据"""
+        mem = psutil.virtual_memory()
+        return {
+            "total": mem.total,
+            "used": mem.used,
+            "available": mem.available,
+            "percent": mem.percent,
+            "cached": getattr(mem, 'cached', 0)
+        }
+    
+    def collect_network_data(self) -> Dict[str, Any]:
+        """采集网络速率数据"""
+        current_io = psutil.net_io_counters()
+        current_time = time.time()
+        
+        time_delta = current_time - self._prev_time
+        if time_delta > 0:
+            upload_speed = (current_io.bytes_sent - self._prev_net_io.bytes_sent) / time_delta
+            download_speed = (current_io.bytes_recv - self._prev_net_io.bytes_recv) / time_delta
+        else:
+            upload_speed = 0
+            download_speed = 0
+        
+        self._prev_net_io = current_io
+        self._prev_time = current_time
+        
+        return {
+            "upload_speed": upload_speed,
+            "download_speed": download_speed,
+            "bytes_sent": current_io.bytes_sent,
+            "bytes_recv": current_io.bytes_recv
+        }
+    
+    def collect_disk_data(self) -> List[Dict[str, Any]]:
+        """采集磁盘使用数据"""
+        disks = []
+        for partition in psutil.disk_partitions():
+            try:
+                usage = psutil.disk_usage(partition.mountpoint)
+                disks.append({
+                    "mountpoint": partition.mountpoint,
+                    "device": partition.device,
+                    "total": usage.total,
+                    "used": usage.used,
+                    "free": usage.free,
+                    "percent": usage.percent
+                })
+            except (PermissionError, OSError):
+                # 跳过无法访问的分区
+                continue
+        return disks
+    
+    def collect_process_data(self) -> List[Dict[str, Any]]:
+        """采集进程数据（Top 10）"""
+        processes = []
+        for proc in psutil.process_iter(['pid', 'name', 'cpu_percent', 'memory_info', 'status']):
+            try:
+                pinfo = proc.info
+                processes.append({
+                    "pid": pinfo['pid'],
+                    "name": pinfo['name'],
+                    "cpu": pinfo['cpu_percent'] or 0,
+                    "memory": pinfo['memory_info'].rss / (1024 * 1024) if pinfo['memory_info'] else 0,
+                    "status": pinfo['status']
+                })
+            except (psutil.NoSuchProcess, psutil.AccessDenied):
+                continue
+        
+        # 按 CPU 使用率排序，取前 10 个
+        processes.sort(key=lambda x: x['cpu'], reverse=True)
+        return processes[:10]
+    
+    def collect_temp_data(self) -> Dict[str, List[Dict[str, Any]]]:
+        """采集温度传感器数据"""
+        temps = {}
+        try:
+            sensors = psutil.sensors_temperatures()
+            for name, entries in sensors.items():
+                temps[name] = [
+                    {
+                        "label": entry.label or f"sensor_{i}",
+                        "current": entry.current,
+                        "high": entry.high,
+                        "critical": entry.critical
+                    }
+                    for i, entry in enumerate(entries)
+                ]
+        except AttributeError:
+            # Windows 系统不支持温度传感器
+            pass
+        return temps
+    
+    def collect_all(self) -> Dict[str, Any]:
+        """采集所有监控数据"""
+        return {
+            "timestamp": int(time.time() * 1000),
+            "cpu": self.collect_cpu_data(),
+            "memory": self.collect_memory_data(),
+            "network": self.collect_network_data(),
+            "disk": self.collect_disk_data(),
+            "processes": self.collect_process_data(),
+            "temperatures": self.collect_temp_data()
+        }
+
+
+# ============== WebSocket 连接管理 ==============
+class ConnectionManager:
+    """WebSocket 连接管理器"""
+    
+    def __init__(self):
+        self.active_connections: List[WebSocket] = []
+    
+    async def connect(self, websocket: WebSocket):
+        await websocket.accept()
+        self.active_connections.append(websocket)
+    
+    def disconnect(self, websocket: WebSocket):
+        if websocket in self.active_connections:
+            self.active_connections.remove(websocket)
+    
+    async def broadcast(self, message: str):
+        """向所有连接广播消息"""
+        disconnected = []
+        for connection in self.active_connections:
+            try:
+                await connection.send_text(message)
+            except Exception:
+                disconnected.append(connection)
+        
+        for conn in disconnected:
+            self.disconnect(conn)
+
+
+# ============== 全局实例 ==============
+monitor = SystemMonitor()
+manager = ConnectionManager()
+
+
+# ============== 后台任务 ==============
+async def broadcast_system_data():
+    """定时广播系统监控数据"""
+    while True:
+        if manager.active_connections:
+            data = monitor.collect_all()
+            await manager.broadcast(json.dumps(data))
+        await asyncio.sleep(UPDATE_INTERVAL)
+
+
+# ============== 应用生命周期 ==============
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    """应用生命周期管理"""
+    # 启动时：创建后台任务
+    task = asyncio.create_task(broadcast_system_data())
+    yield
+    # 关闭时：取消后台任务
+    task.cancel()
+    try:
+        await task
+    except asyncio.CancelledError:
+        pass
+
+
+# ============== FastAPI 应用 ==============
+app = FastAPI(
+    title="Linux System Monitor",
+    description="实时 Linux 系统性能监控器",
+    version="1.0.0",
+    lifespan=lifespan
+)
+
+# 挂载静态文件目录
+app.mount("/static", StaticFiles(directory="static"), name="static")
+
+
+# ============== 路由 ==============
+@app.get("/")
+async def root():
+    """返回主页面"""
+    return FileResponse("static/index.html")
+
+
+@app.websocket("/ws")
+async def websocket_endpoint(websocket: WebSocket):
+    """WebSocket 端点 - 实时系统监控数据"""
+    await manager.connect(websocket)
+    try:
+        # 立即发送一次数据
+        data = monitor.collect_all()
+        await websocket.send_text(json.dumps(data))
+        
+        # 保持连接，接收心跳
+        while True:
+            try:
+                message = await asyncio.wait_for(
+                    websocket.receive_text(),
+                    timeout=30.0
+                )
+                # 处理心跳或其他消息
+                if message == "ping":
+                    await websocket.send_text("pong")
+            except asyncio.TimeoutError:
+                # 发送心跳检测
+                await websocket.send_text(json.dumps({"type": "heartbeat"}))
+    except WebSocketDisconnect:
+        manager.disconnect(websocket)
+    except Exception:
+        manager.disconnect(websocket)
+
+
+@app.get("/api/system")
+async def get_system_data():
+    """HTTP API - 获取当前系统状态（可选）"""
+    return monitor.collect_all()
+
+
+# ============== 主程序入口 ==============
+if __name__ == "__main__":
+    import uvicorn
+    uvicorn.run(app, host="0.0.0.0", port=8000)
