@@ -452,6 +452,11 @@ function updateTemperatures(data) {
 
     let html = '';
     for (const [sensor, readings] of Object.entries(data)) {
+        // 添加设备分类标题
+        html += `<div class="temp-group">`;
+        html += `<div class="temp-group-title">${sensor}</div>`;
+        html += `<div class="temp-group-items">`;
+
         for (const reading of readings) {
             let tempClass = 'normal';
             if (reading.high && reading.current >= reading.high) {
@@ -462,11 +467,12 @@ function updateTemperatures(data) {
 
             html += `
                 <div class="temp-item">
-                    <div class="temp-label">${reading.label || sensor}</div>
+                    <div class="temp-label">${reading.label}</div>
                     <div class="temp-value ${tempClass}">${reading.current.toFixed(1)}°C</div>
                 </div>
             `;
         }
+        html += `</div></div>`;
     }
     container.innerHTML = html;
 }

@@ -16,7 +16,7 @@ from fastapi.responses import FileResponse
 
 
 # ============== 配置 ==============
-UPDATE_INTERVAL = 1  # 数据更新间隔（秒）
+UPDATE_INTERVAL = 5  # 数据更新间隔（秒）
 HISTORY_LENGTH = 300  # 历史数据点数量
 
 
@@ -120,20 +120,61 @@ class SystemMonitor:
         return processes[:10]
     
     def collect_temp_data(self) -> Dict[str, List[Dict[str, Any]]]:
-        """采集温度传感器数据"""
+        """采集温度传感器数据，返回中文标签"""
+        # 传感器名称翻译映射
+        sensor_names = {
+            'coretemp': 'CPU 温度',
+            'cpu_thermal': 'CPU 温度',
+            'cpu-thermal': 'CPU 温度',
+            'acpitz': '主板温度',
+            'nvme': '固态硬盘',
+            'drivetemp': '硬盘温度',
+            'iwlwifi_1': '无线网卡',
+            'pch_skylake': '芯片组',
+            'amdgpu': 'AMD 显卡',
+            'nvidia': 'NVIDIA 显卡',
+            'radeon': 'AMD 显卡',
+            'k10temp': 'AMD CPU',
+            'it8728': '主板传感器',
+            'nct6775': '主板传感器',
+        }
+        
         temps = {}
         try:
             sensors = psutil.sensors_temperatures()
             for name, entries in sensors.items():
-                temps[name] = [
-                    {
-                        "label": entry.label or f"sensor_{i}",
+                # 翻译传感器名称
+                display_name = sensor_names.get(name.lower(), name)
+                
+                temp_list = []
+                for i, entry in enumerate(entries):
+                    # 翻译标签名称
+                    label = entry.label or ''
+                    if label.lower().startswith('core'):
+                        # Core 0 -> CPU 核心 0
+                        core_num = label.split()[-1] if label.split() else str(i)
+                        chinese_label = f"CPU 核心 {core_num}"
+                    elif label.lower() == 'package id 0':
+                        chinese_label = "CPU 整体"
+                    elif label.lower() == 'composite':
+                        chinese_label = "整体温度"
+                    elif label.lower() == 'sensor 1':
+                        chinese_label = "传感器 1"
+                    elif label.lower() == 'sensor 2':
+                        chinese_label = "传感器 2"
+                    elif not label:
+                        chinese_label = f"传感器 {i + 1}"
+                    else:
+                        chinese_label = label
+                    
+                    temp_list.append({
+                        "label": chinese_label,
                         "current": entry.current,
                         "high": entry.high,
                         "critical": entry.critical
-                    }
-                    for i, entry in enumerate(entries)
-                ]
+                    })
+                
+                temps[display_name] = temp_list
         except AttributeError:
             # Windows 系统不支持温度传感器
             pass
