@@ -130,20 +130,7 @@ function initCharts() {
             maintainAspectRatio: false,
             plugins: {
                 legend: {
-                    position: 'bottom',
-                    labels: {
-                        color: '#8b949e',
-                        boxWidth: 12,
-                        generateLabels: (chart) => {
-                            const data = chart.data;
-                            return data.labels.map((label, i) => ({
-                                text: `${label}: ${data.datasets[0].data[i].toFixed(1)}%`,
-                                fillStyle: data.datasets[0].backgroundColor[i],
-                                hidden: false,
-                                index: i
-                            }));
-                        }
-                    }
+                    display: false  // 隐藏图例
                 },
                 tooltip: {
                     callbacks: {
