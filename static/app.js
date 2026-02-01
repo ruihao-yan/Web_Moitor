@@ -31,7 +31,8 @@ const state = {
         networkUpload: [],
         networkDownload: [],
         labels: []
-    }
+    },
+    latestProcesses: []
 };
 
 // ============== 工具函数 ==============
@@ -130,7 +131,28 @@ function initCharts() {
             plugins: {
                 legend: {
                     position: 'bottom',
-                    labels: { color: '#8b949e', boxWidth: 12 }
+                    labels: {
+                        color: '#8b949e',
+                        boxWidth: 12,
+                        generateLabels: (chart) => {
+                            const data = chart.data;
+                            return data.labels.map((label, i) => ({
+                                text: `${label}: ${data.datasets[0].data[i].toFixed(1)}%`,
+                                fillStyle: data.datasets[0].backgroundColor[i],
+                                hidden: false,
+                                index: i
+                            }));
+                        }
+                    }
+                },
+                tooltip: {
+                    callbacks: {
+                        label: (context) => {
+                            const label = context.label || '';
+                            const value = context.parsed || 0;
+                            return `${label}: ${value.toFixed(1)}%`;
+                        }
+                    }
                 }
             }
         }
@@ -242,12 +264,8 @@ function updateCPU(data) {
     charts.cpuTimeline.data.datasets[0].data = [...state.history.cpu];
     charts.cpuTimeline.update('none');
 
-    // 更新饼状图
-    if (data.per_cpu && data.per_cpu.length > 0) {
-        charts.cpuPie.data.labels = data.per_cpu.map((_, i) => `核心 ${i}`);
-        charts.cpuPie.data.datasets[0].data = data.per_cpu;
-        charts.cpuPie.update('none');
-    }
+    // 更新饼状图 - 使用进程 CPU 占用数据
+    updateCPUPieChart(data.percent);
 
     // 更新统计信息
     const statsHtml = `
@@ -261,6 +279,53 @@ function updateCPU(data) {
         </div>
     `;
     document.getElementById('cpu-stats').innerHTML = statsHtml;
+}
+
+function updateCPUPieChart(totalCpuPercent) {
+    // 使用最新的进程数据来显示 CPU 占用分布
+    if (!state.latestProcesses || state.latestProcesses.length === 0) {
+        return;
+    }
+
+    // 取 Top 5 进程用于饼状图显示
+    const topProcesses = state.latestProcesses.slice(0, 5);
+    const topCpuSum = topProcesses.reduce((sum, p) => sum + p.cpu, 0);
+
+    // 计算空闲/其他部分
+    const idle = Math.max(0, 100 - totalCpuPercent);
+    const other = Math.max(0, totalCpuPercent - topCpuSum);
+
+    // 构建饼状图数据
+    const labels = topProcesses.map(p => p.name);
+    const chartData = topProcesses.map(p => p.cpu);
+
+    // 添加"其他"和"空闲"
+    if (other > 0.1) {
+        labels.push('其他');
+        chartData.push(other);
+    }
+    labels.push('空闲');
+    chartData.push(idle);
+
+    // 更新图表
+    charts.cpuPie.data.labels = labels;
+    charts.cpuPie.data.datasets[0].data = chartData;
+
+    // 动态生成颜色（Top 5 用主题色，其他用灰色，空闲用深色）
+    const colors = [
+        CONFIG.chartColors.blue,
+        CONFIG.chartColors.green,
+        CONFIG.chartColors.yellow,
+        CONFIG.chartColors.purple,
+        CONFIG.chartColors.orange
+    ];
+    while (colors.length < chartData.length - 1) {
+        colors.push('rgba(139, 148, 158, 0.8)');
+    }
+    colors.push('rgba(33, 38, 45, 0.8)');  // 空闲用深色
+
+    charts.cpuPie.data.datasets[0].backgroundColor = colors;
+    charts.cpuPie.update('none');
 }
 
 function updateMemory(data) {
@@ -360,8 +425,12 @@ function updateProcesses(data) {
     const tbody = document.getElementById('process-tbody');
     if (!data || data.length === 0) {
         tbody.innerHTML = '<tr><td colspan="5" class="no-data">暂无进程数据</td></tr>';
+        state.latestProcesses = [];
         return;
     }
+
+    // 保存进程数据供 CPU 饼状图使用
+    state.latestProcesses = data;
 
     tbody.innerHTML = data.map(proc => `
         <tr>
@@ -415,10 +484,10 @@ function connectWebSocket() {
     state.ws.onmessage = (event) => {
         try {
             const data = JSON.parse(event.data);
-            
+
             // 忽略心跳消息
             if (data.type === 'heartbeat') return;
-            
+
             // 更新各项数据
             if (data.cpu) updateCPU(data.cpu);
             if (data.memory) updateMemory(data.memory);
@@ -426,10 +495,10 @@ function connectWebSocket() {
             if (data.disk) updateDisk(data.disk);
             if (data.processes) updateProcesses(data.processes);
             if (data.temperatures) updateTemperatures(data.temperatures);
-            
+
             // 更新时间
             if (data.timestamp) {
-                document.getElementById('update-time').textContent = 
+                document.getElementById('update-time').textContent =
                     `最后更新: ${formatTime(data.timestamp)}`;
             }
         } catch (e) {

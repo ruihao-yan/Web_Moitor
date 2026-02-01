@@ -91,15 +91,24 @@ class SystemMonitor:
         return disks
     
     def collect_process_data(self) -> List[Dict[str, Any]]:
-        """采集进程数据（Top 10）"""
+        """采集进程数据（Top 10）
+        
+        注意：psutil 的 cpu_percent 返回的是所有核心的累计值
+        例如：16 核 CPU 满载时，单进程最高可达 1600%
+        需要除以核心数才能得到整体 CPU 的占用百分比
+        """
+        cpu_count = psutil.cpu_count() or 1
         processes = []
         for proc in psutil.process_iter(['pid', 'name', 'cpu_percent', 'memory_info', 'status']):
             try:
                 pinfo = proc.info
+                # 将 CPU 使用率归一化到整体 CPU 占用百分比（0-100%）
+                raw_cpu = pinfo['cpu_percent'] or 0
+                normalized_cpu = raw_cpu / cpu_count
                 processes.append({
                     "pid": pinfo['pid'],
                     "name": pinfo['name'],
-                    "cpu": pinfo['cpu_percent'] or 0,
+                    "cpu": normalized_cpu,
                     "memory": pinfo['memory_info'].rss / (1024 * 1024) if pinfo['memory_info'] else 0,
                     "status": pinfo['status']
                 })
